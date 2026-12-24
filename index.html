@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Наставник">
+<title>Наставник — ИИ смотрит на экран</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+
+  <!-- ===== Первичная настройка ключа ===== -->
+  <section id="viewSetup" class="view view-setup" hidden>
+    <div class="card setup-card">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56"><rect width="64" height="64" rx="16" fill="#101a26"/><path d="M10 32c6.5-10 13.5-15 22-15s15.5 5 22 15c-6.5 10-13.5 15-22 15S16.5 42 10 32Z" fill="none" stroke="#e8eef5" stroke-width="4"/><circle cx="32" cy="32" r="8.5" fill="#58c4ff"/><circle cx="32" cy="32" r="3.6" fill="#0a0d12"/><circle cx="34.8" cy="29.2" r="1.8" fill="#fff"/></svg>
+        </div>
+        <div>
+          <h1>Наставник</h1>
+          <p class="sub">ИИ смотрит на экран компьютера и отвечает на каждый новый вопрос</p>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Сервис ИИ</span>
+        <select id="selProviderSetup">
+          <option value="free">Gemini бесплатно (без ключа) — видит экран напрямую</option>
+          <option value="deepseek">DeepSeek (свой ключ, нужен баланс) — текст с экрана распознаётся на устройстве</option>
+          <option value="mistral">Mistral Pixtral (свой ключ) — видит экран напрямую</option>
+          <option value="gemini">Gemini напрямую (свой ключ, нужен VPN) — видит экран напрямую</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span id="keyLabelSetup">Ключ не нужен</span>
+        <input id="inpKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="">
+        <small id="keyHintSetup">Бесплатный Gemini работает через прокси на Google Apps Script: ключ хранится на стороне Google, приложение работает из России без VPN и без ключа.</small>
+      </label>
+
+      <div class="row">
+        <button id="btnCheckKey" class="btn" type="button">Проверить ключ</button>
+        <span id="setupStatus" class="muted small" role="status"></span>
+      </div>
+
+      <label class="field" id="modelField" hidden>
+        <span>Модель</span>
+        <select id="selModel"></select>
+      </label>
+
+      <label class="check">
+        <input id="chkSetupPreview" type="checkbox" checked>
+        <span>Показывать панель камеры справа</span>
+      </label>
+
+      <button id="btnStartFromSetup" class="btn primary big" type="button">Начать</button>
+    </div>
+  </section>
+
+  <!-- ===== Старт ===== -->
+  <section id="viewStart" class="view view-start" hidden>
+    <div class="start-card">
+      <div class="logo big" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="84" height="84"><rect width="64" height="64" rx="16" fill="#101a26"/><path d="M10 32c6.5-10 13.5-15 22-15s15.5 5 22 15c-6.5 10-13.5 15-22 15S16.5 42 10 32Z" fill="none" stroke="#e8eef5" stroke-width="4"/><circle cx="32" cy="32" r="8.5" fill="#58c4ff"/><circle cx="32" cy="32" r="3.6" fill="#0a0d12"/><circle cx="34.8" cy="29.2" r="1.8" fill="#fff"/></svg>
+      </div>
+      <h1>Наставник</h1>
+      <p class="lead">Поставь iPad на подставку камерой к монитору и нажми «Начать». Дальше без кнопок: на экране компьютера появится новый вопрос — здесь появится ответ.</p>
+      <ol class="how">
+        <li>Камера смотрит на экран компьютера</li>
+        <li>Ты открываешь задачу или новый вопрос</li>
+        <li>Ответ сам появляется на iPad</li>
+      </ol>
+      <p id="startError" class="error-text" hidden></p>
+      <button id="btnStart" class="btn primary big" type="button">Начать следить</button>
+      <div class="row center">
+        <button id="btnFullscreenStart" class="btn ghost" type="button">На весь экран</button>
+        <button id="btnSettingsStart" class="btn ghost" type="button">Настройки</button>
+      </div>
+      <p class="hint">На iPad кнопка «На весь экран» убирает вкладки и адресную строку Safari. На iPhone Safari так не умеет: нажми «Поделиться» → «На экран „Домой“» — приложение откроется без браузера.</p>
+    </div>
+  </section>
+
+  <!-- ===== Наблюдение ===== -->
+  <section id="viewObserve" class="view view-observe" hidden>
+    <header class="topbar">
+      <div class="status" aria-live="polite"><span id="statusDot" class="dot watching"></span><span id="statusText">Смотрю на экран</span></div>
+      <div class="top-right">
+        <span id="qCount" class="count"></span>
+        <button id="btnFullscreen" class="icon-btn fs-btn" type="button" aria-label="На весь экран" title="На весь экран">
+          <svg class="ico-expand" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path fill="currentColor" d="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z"/></svg>
+          <svg class="ico-compress" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path fill="currentColor" d="M10 4v6H4V8h4V4h2Zm4 0h2v4h4v2h-6V4ZM4 14h6v6H8v-4H4v-2Zm10 0h6v2h-4v4h-2v-6Z"/></svg>
+        </button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 2.2-1.6-.4a6.8 6.8 0 0 0-.8-1.9l.8-1.4a1 1 0 0 0-.1-1.2l-1-1a1 1 0 0 0-1.2-.1l-1.4.8a6.8 6.8 0 0 0-1.9-.8l-.4-1.6a1 1 0 0 0-1-.7h-1.6a1 1 0 0 0-1 .7l-.4 1.6a6.8 6.8 0 0 0-1.9.8l-1.4-.8a1 1 0 0 0-1.2.1l-1 1a1 1 0 0 0-.1 1.2l.8 1.4a6.8 6.8 0 0 0-.8 1.9l-1.6.4a1 1 0 0 0-.7 1v1.6a1 1 0 0 0 .7 1l1.6.4c.2.7.5 1.3.8 1.9l-.8 1.4a1 1 0 0 0 .1 1.2l1 1a1 1 0 0 0 1.2.1l1.4-.8c.6.3 1.2.6 1.9.8l.4 1.6a1 1 0 0 0 1 .7h1.6a1 1 0 0 0 1-.7l.4-1.6c.7-.2 1.3-.5 1.9-.8l1.4.8a1 1 0 0 0 1.2-.1l1-1a1 1 0 0 0 .1-1.2l-.8-1.4c.3-.6.6-1.2.8-1.9l1.6-.4a1 1 0 0 0 .7-1v-1.6a1 1 0 0 0-.7-1Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="cam-bar" id="camBar" role="group" aria-label="Камера и приближение">
+      <div class="zoom-ctl" role="group" aria-label="Приближение камеры">
+        <button id="btnZoomOut" class="zoom-step" type="button" aria-label="Уменьшить приближение">−</button>
+        <span id="zoomValue" class="zoom-value" aria-live="polite">1×</span>
+        <button id="btnZoomIn" class="zoom-step" type="button" aria-label="Увеличить приближение">+</button>
+      </div>
+      <button id="btnFlipCamera" class="cam-flip" type="button" aria-label="Переключить камеру">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 4 7.4 6.2H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.2a2 2 0 0 0-2-2h-3.4L15 4H9Zm3 4.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8Zm0 1.9a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>
+        <span id="camName">Задняя</span>
+      </button>
+    </div>
+
+    <div class="observe-body" id="observeBody">
+      <div id="answerWrap" class="answer-wrap">
+        <div id="answerEmpty" class="answer-empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="44" height="44"><path fill="currentColor" d="M9 4 7.4 6.2H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.2a2 2 0 0 0-2-2h-3.4L15 4H9Zm3 4.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8Z"/></svg>
+          </div>
+          <p class="empty-hint">Направь камеру на экран компьютера.<br>Как только на мониторе появится вопрос — ответ будет здесь.<br><span class="hint-small">Справа — панель камеры: так выглядит кадр, который уходит в ИИ. В полоске сверху «−» / «+» меняют масштаб от 0.5× (весь экран с запасом) до 3× (приближение), кнопка с камерой переключает заднюю и переднюю.</span></p>
+          <p id="diagLine" class="diag" aria-live="off"></p>
+        </div>
+        <div id="answerBox" class="answer-box" hidden></div>
+      </div>
+
+      <aside id="camPanel" class="cam-panel" aria-label="Камера">
+        <div class="cam-panel-head">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path fill="currentColor" d="M9 4 7.4 6.2H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.2a2 2 0 0 0-2-2h-3.4L15 4H9Zm3 4.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8Z"/></svg>
+          <span class="cam-panel-title">Камера</span>
+          <span id="camPanelName" class="cam-panel-name">Задняя</span>
+        </div>
+        <div class="preview-frame" id="camFrame">
+          <video id="previewBig" class="cam-preview" playsinline muted autoplay></video>
+          <div class="frame-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div id="cropBoxBig" class="crop-box" hidden></div>
+        </div>
+        <p class="cam-panel-hint">Так выглядит кадр, который уходит в ИИ. Масштаб: <b id="camZoomNote">1×</b>.</p>
+      </aside>
+    </div>
+
+    <div id="errBar" class="err-bar" hidden>
+      <span id="errText"></span>
+      <button id="errSettings" class="btn tiny" type="button">Настройки</button>
+    </div>
+  </section>
+</main>
+
+<!-- Скрытое видео для обработки кадров: не display:none, иначе Safari не декодирует кадры -->
+<video id="video" class="proc-video" playsinline muted autoplay aria-hidden="true"></video>
+
+<!-- ===== Шторка настроек ===== -->
+<div id="sheetBackdrop" class="backdrop" hidden></div>
+<aside id="settingsSheet" class="sheet" hidden aria-label="Настройки">
+  <div class="sheet-head">
+    <h2>Настройки</h2>
+    <button id="btnCloseSettings" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="sheet-body">
+    <label class="field">
+      <span>Сервис ИИ</span>
+      <select id="setProvider">
+        <option value="free">Gemini бесплатно (без ключа) — видит экран напрямую</option>
+        <option value="deepseek">DeepSeek (свой ключ, нужен баланс) — текст с экрана распознаётся на устройстве</option>
+        <option value="mistral">Mistral Pixtral (свой ключ) — видит экран напрямую</option>
+        <option value="gemini">Gemini напрямую (свой ключ, нужен VPN) — видит экран напрямую</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span id="setKeyLabel">Ключ не нужен</span>
+      <input id="setKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="">
+      <small id="setKeyHint">Бесплатно и без ключа: запрос идёт через встроенный прокси на Google Apps Script, ключ хранится на стороне Google. Работает из России без VPN.</small>
+    </label>
+
+    <div class="field">
+      <span>Модель</span>
+      <select id="setModel"></select>
+      <button id="btnRefreshModels" class="btn small" type="button">Проверить ключ и обновить модели</button>
+    </div>
+
+    <label class="field">
+      <span>Камера</span>
+      <select id="setCamera">
+        <option value="auto">Задняя камера (основная)</option>
+        <option value="user">Передняя камера</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>Масштаб кадра (0.5× — весь экран с запасом, 1.5×–3× — приближение)</span>
+      <div class="seg" id="segZoomSet" role="group">
+        <button type="button" data-v="0.5">0.5×</button>
+        <button type="button" data-v="1">1×</button>
+        <button type="button" data-v="1.5">1.5×</button>
+        <button type="button" data-v="2">2×</button>
+        <button type="button" data-v="3">3×</button>
+      </div>
+      <small>0.5× уменьшает весь кадр с чёрными полями — видно всё вокруг. 1.5×–3× вырезают центр кадра и увеличивают его: текст на мониторе становится крупнее для ИИ, синяя рамка на превью показывает, что видит ИИ.</small>
+    </div>
+
+    <div class="field">
+      <span>Чувствительность к смене кадра</span>
+      <div class="seg" id="segSens" role="group">
+        <button type="button" data-v="strict">Только явные</button>
+        <button type="button" data-v="normal">Обычная</button>
+        <button type="button" data-v="sensitive">Высокая</button>
+      </div>
+      <small>Если срабатывает на шум или движение — поставь «Только явные». Если пропускает мелкие изменения текста — «Высокая».</small>
+    </div>
+
+    <label class="check">
+      <input id="setPreview" type="checkbox">
+      <span>Показывать панель камеры справа</span>
+    </label>
+
+    <label class="check">
+      <input id="chkDoubleCheck" type="checkbox">
+      <span>Проверять ответ вторым проходом (точнее, но дольше)</span>
+    </label>
+
+    <div class="sheet-actions">
+      <button id="btnAskNow" class="btn" type="button">Переснять текущий экран</button>
+      <button id="btnStop" class="btn danger" type="button">Остановить</button>
+    </div>
+
+    <p id="sheetMsg" class="muted small" role="status"></p>
+    <div class="field">
+      <span>Журнал событий</span>
+      <pre id="logBox" class="log-box"></pre>
+    </div>
+    <p class="hint small">Ключи, модель и настройки хранятся только на этом iPad. По умолчанию работает бесплатный Gemini через прокси на Google Apps Script: кадр экрана уходит в Gemini, ключ хранится на стороне Google, ничего вводить не нужно — работает из России без VPN. Для DeepSeek на устройстве распознаётся только текст с экрана, и в DeepSeek уходит уже текст. С включённой проверкой вторым проходом каждый ответ сначала решается, а затем перепроверяется тем же сервисом — это заметно точнее, но занимает в два раза больше времени.</p>
+  </div>
+</aside>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
